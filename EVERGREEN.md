@@ -65,4 +65,5 @@ Pi 1.6.1 compatibility: `after_provider_response` now covers HTTP failures and n
 The all-models-frozen abort test explicitly enables freezing rather than inheriting the user's environment switch.
 Broader native temporary-failure retries, Google prompt-block diagnostics, plugin_request_too_large compaction exclusion, and catalog/default changes remain Pi-owned; no model IDs or compaction policy are overridden here.
 Pi 1.7.0 compatibility: Copilot foreground caching and reasoning continuity, Codex/MAI-Code system updates, and Bedrock reasoning stay provider-owned. The existing veto still stops Copilot Claude background warming. Fallbacks resolve explicit IDs through Pi's registry; replace retired IDs in fallback settings.
+Pi 1.8.0 compatibility: Google `MALFORMED_RESPONSE`, Bedrock `Too many tokens`, and upstream SSE gateway retries remain native. OpenCode Go's decoded-body limit is passed through for Pi compaction without an extension retry. Codex WebSocket history and Claude/Gemini thinking signatures remain provider-owned.
 Watch model selection/thinking levels, project trust, custom-entry persistence, and JSON/RPC UI protocols.

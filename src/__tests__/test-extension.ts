@@ -503,6 +503,7 @@ section("Pi-owned context-overflow handling");
 for (const overflowText of [
   "Codex error: Your input exceeds the context window of this model. Please adjust your input and try again.",
   "litellm.ContextWindowExceededError: Requested token count exceeds the model's maximum context length of 131072 tokens.",
+  "400 Upstream request failed: [invalid_request_error] decoded body exceeds 50331648 bytes",
 ]) {
   const calls: Record<string, ProviderCall[]> = {};
   let attempts = 0;
