@@ -3,7 +3,7 @@ import { homedir } from "os";
 import { dirname, join, resolve } from "path";
 import { getAgentDir, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
-import { FALLBACK_MODELS_KEY, PROBE_INTERVAL_KEY, SETTINGS_FILE_NAME } from "./constants.js";
+import { FALLBACK_MODELS_KEY, PREFER_SAME_MODEL_KEY, PROBE_INTERVAL_KEY, SETTINGS_FILE_NAME } from "./constants.js";
 import { formatModel, modelKey } from "./models.js";
 import { state } from "./state.js";
 import type { ConfiguredModel } from "./types.js";
@@ -16,6 +16,13 @@ export function parseProbeIntervalSeconds(raw: unknown): number | undefined {
   const seconds = typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value;
   if (typeof seconds === "number" && Number.isSafeInteger(seconds) && seconds >= 0) return seconds;
   return undefined;
+}
+
+export function parsePreferSameModel(raw: Record<string, unknown>, warnings: string[] = []): boolean {
+  const value = raw[PREFER_SAME_MODEL_KEY];
+  if (value === undefined || typeof value === "boolean") return value === true;
+  warnings.push(`${PREFER_SAME_MODEL_KEY} must be true or false`);
+  return false;
 }
 
 function isThinkingLevel(value: unknown): value is ModelThinkingLevel {
@@ -127,6 +134,7 @@ export function __readFallbackSettingsForTests(
 
 export function loadFallbackSettings(ctx: ExtensionContext): void {
   state.fallbackModels = [];
+  state.preferSameModel = false;
 
   try {
     const { config, loadedPaths, warnings } = readFallbackSettings(
@@ -140,6 +148,7 @@ export function loadFallbackSettings(ctx: ExtensionContext): void {
     state.settingsSignature = content;
 
     state.probeIntervalMs = configuredProbeIntervalMs(parseProbeIntervalSeconds(config));
+    state.preferSameModel = parsePreferSameModel(config, warnings);
 
     const configured = parseConfiguredModels(config, warnings);
     if (configured.length === 0) {
@@ -178,6 +187,7 @@ export function loadFallbackSettings(ctx: ExtensionContext): void {
         + (entry.weeklyLimitReserve === undefined ? "" : `, weekly limit reserve ${entry.weeklyLimitReserve}%`)
         + (entry.releaseReserveBeforeResetMs === undefined ? "" : ` released ${entry.releaseReserveBeforeResetMs / 3_600_000}h before reset`),
     );
+    if (state.preferSameModel && lines.length > 0) lines.push(`${PREFER_SAME_MODEL_KEY}: the startup model is tried first on each fallback provider that has it.`);
     const source = loadedPaths.length > 0 ? ` from ${loadedPaths.join(", ")}` : "";
     const message = lines.length > 0
       ? `Loaded ${SETTINGS_FILE_NAME}.${FALLBACK_MODELS_KEY}${source}:\n${lines.join("\n")}`

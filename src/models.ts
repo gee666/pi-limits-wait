@@ -21,7 +21,7 @@ export function isFallbackEligibleModel(model: Model<Api>): boolean {
   if (isInternalSyntheticModel(model)) return false;
   const key = modelKey(model);
   return state.primaryModel
-    ? key === modelKey(state.primaryModel) || state.fallbackModels.some((entry) => modelKey(entry.model) === key)
+    ? key === modelKey(state.primaryModel) || expandedFallbacks().some((entry) => modelKey(entry.model) === key)
     : true;
 }
 
@@ -39,6 +39,30 @@ export function configuredAttempt(model: Model<Api>): FallbackModel {
 }
 
 /**
+ * With prefer-the-same-model, the startup model on a fallback's provider is
+ * tried before that fallback, using the startup reasoning level unless the
+ * same model is configured explicitly.
+ */
+function sameModelOnProvider(provider: string): FallbackModel | undefined {
+  const primary = state.primaryModel;
+  if (!state.preferSameModel || !primary) return undefined;
+  try {
+    const registry = state.sharedCtx?.modelRegistry;
+    const model = registry?.find(provider, primary.id);
+    return model && registry?.hasConfiguredAuth(model) ? configuredAttempt(model) : undefined;
+  } catch {
+    return undefined; // stale ctx after reload / session replacement
+  }
+}
+
+function expandedFallbacks(): FallbackModel[] {
+  return state.fallbackModels.flatMap((entry) => {
+    const sameModel = sameModelOnProvider(entry.model.provider);
+    return sameModel ? [sameModel, entry] : [entry];
+  });
+}
+
+/**
  * The startup model stays ahead of configured fallbacks, even if listed lower.
  * A manual choice stays first until it fails, then releases priority to the list.
  * Unrelated calls are excluded by isFallbackEligibleModel.
@@ -49,7 +73,7 @@ export function candidateOrder(current: Model<Api>): FallbackModel[] {
     ? [configuredAttempt(state.manualModelOverride)]
     : state.manualModelOverrideReleased ? [] : [configuredAttempt(primary)];
   const seen = new Set(order.map((entry) => modelKey(entry.model)));
-  for (const entry of state.fallbackModels) {
+  for (const entry of expandedFallbacks()) {
     const key = modelKey(entry.model);
     if (seen.has(key)) continue;
     seen.add(key);

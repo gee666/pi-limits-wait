@@ -63,6 +63,7 @@ export function __setProbeIntervalForTests(ms: number): void {
 
 export function __configureFallbackModelsForTests(models: FallbackModel[], ctx?: ExtensionContext): void {
   state.fallbackModels = models;
+  state.preferSameModel = false;
   state.probeIntervalMs = DEFAULT_PROBE_INTERVAL_MS;
   state.sharedCtx = ctx;
   state.primaryModel = undefined;

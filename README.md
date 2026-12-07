@@ -228,6 +228,7 @@ Example:
 ```json
 {
   "probe-interval-seconds": 60,
+  "prefer-the-same-model": true,
   "fallback-models": [
     {
       "provider": "anthropic",
@@ -259,10 +260,22 @@ Each `fallback-models` entry supports:
 Top-level settings keys:
 
 - `probe-interval-seconds` — optional. How often a higher-priority model with an estimated limit/freeze is silently re-probed. Explicit provider retry/reset deadlines are never probed early. Default `60`, `0` disables probing. `PI_LIMITS_WAIT_PROBE_INTERVAL` overrides it. Both sources accept only safe non-negative integers (numeric strings are also accepted); values above 2147483 seconds are capped. Invalid file values use the default, and invalid environment values use the file value or default.
+- `prefer-the-same-model` — optional, `true` or `false` (default `false`). It is a top-level key next to `fallback-models`, not an entry inside the list. When `true`, each fallback first tries the model the chat started with, if the fallback's provider offers it. The extension then uses the configured fallback model only when that provider does not have the startup model, has no auth for it, or the startup model is limited there. The startup model keeps its reasoning level. If the same model is also listed in `fallback-models`, the listed entry's settings apply instead.
+
+  Example: the chat starts on `anthropic/claude-sonnet-4-5` with `medium` reasoning, and the list is `anthropic-alex/claude-opus-4-5` (high), `openai/gpt-5.1-codex` (high), `anthropic-work/claude-opus-4-5` (high). With the setting on, the effective order is:
+
+  1. `anthropic/claude-sonnet-4-5` (medium), the startup model
+  2. `anthropic-alex/claude-sonnet-4-5` (medium), the startup model on the first fallback's provider
+  3. `anthropic-alex/claude-opus-4-5` (high), used only if Sonnet is unavailable on `anthropic-alex`
+  4. `openai/gpt-5.1-codex` (high). OpenAI has no Sonnet, so the configured model is used.
+  5. `anthropic-work/claude-sonnet-4-5` (medium). When the work moves on from OpenAI to a provider that has Sonnet, Sonnet and `medium` come back.
+  6. `anthropic-work/claude-opus-4-5` (high)
+
+  The startup model is the one Pi started with or the one you last chose with `/model`. Its reasoning level is the level in effect at that time. Switching to a fallback with a different reasoning level does not change it.
 
 Fallback priority and manual selection:
 
-1. The startup model comes first, followed by `fallback-models` from top to bottom with duplicates removed. A healthy startup model is never replaced just because another model appears earlier in the configured list. Unrelated model calls and internal synthetic models are not rerouted.
+1. The startup model comes first, followed by `fallback-models` from top to bottom with duplicates removed. With `prefer-the-same-model`, each entry is preceded by the startup model on that entry's provider, when available. A healthy startup model is never replaced just because another model appears earlier in the configured list. Unrelated model calls and internal synthetic models are not rerouted.
 2. A manual model change overrides that priority, whether the chosen model is listed or not. Calls stay on that model without probing higher-priority models while it works. If it fails, the override ends and normal retry/fallback rules apply. After failover, the configured list controls priority again; recovery of the manually chosen model does not restore its override. Abort and context-overflow recovery do not cancel the override. Without an override, each LLM call starts at the top of the order and uses the highest-priority available model.
 3. If the active model becomes rate-limited, the extension immediately moves down to the next usable model in the order.
 4. As soon as a higher-priority model works again, the next call goes back to it and Pi's active model is switched back automatically. That happens in three ways:

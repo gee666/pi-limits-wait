@@ -13,6 +13,8 @@ export const state = {
   ambientStatusCleanup: undefined as (() => void) | undefined,
   modelStatusCleanup: undefined as (() => void) | undefined,
   fallbackModels: [] as FallbackModel[],
+  // Try the startup model on a fallback's provider before the configured fallback model.
+  preferSameModel: false,
   waitingEnabled: true,
   // Includes the initial request, so the default is one more than max retries.
   nonRetryableMaxAttempts: DEFAULT_UNKNOWN_ERROR_MAX_RETRIES + 1,
@@ -60,6 +62,7 @@ export function consumeExpectedModelSelection(model: Pick<Model<Api>, "provider"
 
 export function resetRuntimeStateForTests(models: FallbackModel[], ctx?: ExtensionContext): void {
   state.fallbackModels = models;
+  state.preferSameModel = false;
   state.probeIntervalMs = DEFAULT_PROBE_INTERVAL_MS;
   state.sharedCtx = ctx;
   state.primaryModel = undefined;

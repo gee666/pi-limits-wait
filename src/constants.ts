@@ -57,6 +57,8 @@ function readPackageVersion(): string {
 
 export const SETTINGS_FILE_NAME = "limits-wait.json";
 export const FALLBACK_MODELS_KEY = "fallback-models";
+/** Top-level boolean: on a fallback's provider, try the startup model before the fallback model. */
+export const PREFER_SAME_MODEL_KEY = "prefer-the-same-model";
 export const PROBE_INTERVAL_KEY = "probe-interval-seconds";
 /** Per fallback-models entry: share of the weekly limit to keep unused, e.g. "40%". */
 export const WEEKLY_LIMIT_RESERVE_KEY = "weekly-limit-reserve";
