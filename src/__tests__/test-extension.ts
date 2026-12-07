@@ -68,6 +68,10 @@ import { fallbackHeaderTransform, installHeaderDispatch } from "../header-dispat
 
 const testTmpRoot = fileURLToPath(new URL("../../tmp/", import.meta.url));
 mkdirSync(testTmpRoot, { recursive: true });
+// Never read the developer's global or agent limits-wait settings.
+const isolatedSettingsRoot = mkdtempSync(join(testTmpRoot, "limits-wait-isolated-"));
+process.env.HOME = join(isolatedSettingsRoot, "home");
+process.env.PI_CODING_AGENT_DIR = join(isolatedSettingsRoot, "agent");
 
 let passed = 0;
 let failed = 0;
@@ -2898,6 +2902,7 @@ section("header dispatch tolerates stale extension contexts");
   }
 }
 
+rmSync(isolatedSettingsRoot, { recursive: true, force: true });
 console.log(`\n${"═".repeat(64)}`);
 console.log(`Results: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

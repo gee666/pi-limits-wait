@@ -53,6 +53,9 @@ const find = (provider: string, id: string) => registryModels.find((entry) => en
 
 const root = mkdtempSync(join(tmpdir(), "limits-wait-same-model-"));
 mkdirSync(join(root, ".pi"), { recursive: true });
+// Never read the developer's global or agent settings.
+process.env.HOME = join(root, "home");
+process.env.PI_CODING_AGENT_DIR = join(root, "agent");
 const settingsPath = join(root, ".pi", "limits-wait.json");
 const writeSettings = (prefer: unknown) => writeFileSync(settingsPath, JSON.stringify({
   ...(prefer === undefined ? {} : { "prefer-the-same-model": prefer }),
