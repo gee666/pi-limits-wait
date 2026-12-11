@@ -30,6 +30,7 @@ Exported classes do not make these interception points supported extension contr
 ## Weak points
 One active extension/session runtime per process; concurrent SDK sessions are unsupported.
 Fallback must discard source-bound secrets/options without dropping target hooks or native attribution.
+A stream-level model switch retargets only the effective built-in `model` section on a request copy. Matching depends on Pi's section format; forced prompts, custom sections, and session history remain untouched.
 Abort, committed output, user selection, probes, and reload race with pending attempts.
 Explicit reset deadlines must prevent early probes; estimated limits permit silent probes.
 Unknown errors deliberately retry broadly, while workspace-admin limits and Zhipu/Z.ai plan-exhaustion code 1308 use the bounded retry policy, even with HTTP 429 / Retry-After metadata.
@@ -40,7 +41,8 @@ OAuth prompt cleaning depends on Pi's exact identity/payload shape; cache-warmin
 `npm test` includes strict TypeScript checking, runtime/HTTP retry and priority tests, and editor routing tests.
 `src/__tests__/test-integration.ts` drives a real SDK session/extension runner with isolated dummy providers:
 primary rate limit -> fallback unknown error -> retry success; asserts model commitment, one accurate summary,
-no failed assistant turns, next-turn continuity, and exclusion of summary metadata from model context.
+the target model section on each provider attempt without rewriting the transcript, no failed assistant turns,
+next-turn continuity, and exclusion of summary metadata from model context.
 `npm run test:e2e:evergreen` uses `scripts/test-evergreen-e2e.mjs`, real global Pi print/JSON mode,
 ignored stdin, local retry/kill-switch/waiting-disabled cases, and a live model with persisted-session checks.
 Retry cases explicitly enable waiting; `PI_LIMITS_WAIT_DEFAULT_WAITING=false` must surface even classified rate limits without retrying.
@@ -66,4 +68,5 @@ The all-models-frozen abort test explicitly enables freezing rather than inherit
 Broader native temporary-failure retries, Google prompt-block diagnostics, plugin_request_too_large compaction exclusion, and catalog/default changes remain Pi-owned; no model IDs or compaction policy are overridden here.
 Pi 1.7.0 compatibility: Copilot foreground caching and reasoning continuity, Codex/MAI-Code system updates, and Bedrock reasoning stay provider-owned. The existing veto still stops Copilot Claude background warming. Fallbacks resolve explicit IDs through Pi's registry; replace retired IDs in fallback settings.
 Pi 1.8.0 compatibility: Google `MALFORMED_RESPONSE`, Bedrock `Too many tokens`, and upstream SSE gateway retries remain native. OpenCode Go's decoded-body limit is passed through for Pi compaction without an extension retry. Codex WebSocket history and Claude/Gemini thinking signatures remain provider-owned.
+Pi 1.9.1 compatibility: Radius defaults remain registry-owned. Replace explicit `radius/balanced` fallback entries with `radius/deepseek-v4.1-flash` or another available model.
 Watch model selection/thinking levels, project trust, custom-entry persistence, and JSON/RPC UI protocols.

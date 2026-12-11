@@ -1,4 +1,29 @@
+import type { Api, Context, Model } from "@earendil-works/pi-ai";
 import { CLAUDE_CODE_IDENTITY, CLAUDE_CODE_IDENTITY_PATTERN, PI_HARNESS_IDENTITY_PATTERN, PI_IDENTITY_SENTENCE_PATTERN, PI_REMOVAL_ANCHORS } from "./constants.js";
+
+// Match Pi's built-in section exactly so forced prompts and custom sections stay untouched.
+function renderModelSection({ id, name, provider }: Model<Api>): string {
+  const details = name === id ? `provider: ${provider}` : `id: ${id}, provider: ${provider}`;
+  return `<model>\nYou are powered by the model ${name} (${details}).\n</model>`;
+}
+
+export function retargetModelSection(context: Context, source: Model<Api>, target: Model<Api>): Context {
+  if (source === target) return context;
+  const original = renderModelSection(source);
+  const replacement = renderModelSection(target);
+  if (original === replacement) return context;
+
+  // Only the last declaration is effective; do not rewrite earlier model switches.
+  for (let i = context.messages.length - 1; i >= 0; i--) {
+    const message = context.messages[i];
+    if (message.role !== "system" || message.sections?.model === undefined) continue;
+    if (message.sections.model !== original) break;
+    const messages = [...context.messages];
+    messages[i] = { ...message, sections: { ...message.sections, model: replacement } };
+    return { ...context, messages };
+  }
+  return context;
+}
 
 export function sanitiseSystemPrompt(raw: string): string {
   const paragraphs = raw.split(/\n\n+/);

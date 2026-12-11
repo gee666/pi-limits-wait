@@ -36,6 +36,7 @@ import {
 } from "./models.js";
 import { withAttemptResponseObserver } from "./response-observer.js";
 import { fallbackHeaderTransform, installHeaderDispatch } from "./header-dispatch.js";
+import { retargetModelSection } from "./prompt.js";
 import { errorMessageWithCauses, getRetryableError, isAbortMessage, parseRetryDelayMs, retryAfterHeaderMs } from "./retry-errors.js";
 import type { RetryPeriodTracker } from "./retry-summary.js";
 import { loadFallbackSettings } from "./settings.js";
@@ -440,7 +441,8 @@ export function streamWithLimitsRetry(
           }
           const currentOptions = attemptOptions(model, attempt, options, signal, { onPayload, onResponse, onProviderStreamEvent });
           if (probe) markProbeAttempt(attempt.model);
-          const inner = delegate.call(runtime, attempt.model, context, currentOptions);
+          const attemptContext = retargetModelSection(context, model, attempt.model);
+          const inner = delegate.call(runtime, attempt.model, attemptContext, currentOptions);
           for await (const event of inner) {
             if (signal?.aborted) {
               pushAbort("Request aborted before processing provider output.");

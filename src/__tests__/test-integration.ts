@@ -34,6 +34,9 @@ try {
   });
   const calls: string[] = [];
   const contexts: string[] = [];
+  const modelSections: (string | null | undefined)[] = [];
+  const modelSection = (provider: string) =>
+    `<model>\nYou are powered by the model ${provider} (id: fixture, provider: ${provider}).\n</model>`;
   let fallbackAttempts = 0;
   let primaryLimited = false;
   for (const provider of ["primary", "fallback"]) {
@@ -47,6 +50,10 @@ try {
       streamSimple(model, context) {
         calls.push(provider);
         contexts.push(JSON.stringify(context));
+        const update = [...context.messages].reverse().find(
+          (message) => message.role === "system" && message.sections?.model !== undefined,
+        );
+        modelSections.push(update?.role === "system" ? update.sections?.model : undefined);
         const failure = provider === "primary"
           ? primaryLimited ? "HTTP 429 retry-after 60" : undefined
           : ++fallbackAttempts === 1 ? "integration transient unknown failure" : undefined;
@@ -95,6 +102,10 @@ try {
   primaryLimited = true;
   await session.prompt("First integration turn");
   assert.deepEqual(calls, ["primary", "fallback", "fallback"]);
+  assert.deepEqual(modelSections, ["primary", "primary", "fallback", "fallback"].map(modelSection),
+    "each request's model section describes its actual model, including fallback retries");
+  assert.ok(!session.messages.some((message) => message.role === "system" && message.sections?.model === modelSection("fallback")),
+    "stream-level changes do not mutate the session prompt history");
   assert.equal(session.model?.provider, "fallback", "successful fallback becomes the session model");
   assert.equal(session.getLastAssistantText(), "integration recovered");
   const summaries = () => sessionManager.getEntries().filter(

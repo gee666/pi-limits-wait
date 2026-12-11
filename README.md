@@ -12,7 +12,7 @@ pi install npm:oira666_pi-limits-wait
 
 Restart Pi or run `/reload` after installing.
 
-Tested against Pi 1.8.0.
+Tested against Pi 1.9.1.
 
 ## What it does
 
@@ -245,7 +245,7 @@ Example:
 }
 ```
 
-The model the chat starts with is always tried first. `fallback-models` is an ordered list of alternatives used only when that model is unavailable; listing the startup model lower does not demote it or try it twice.
+The model the chat starts with is always tried first. `fallback-models` is an ordered list of alternatives used only when that model is unavailable; listing the startup model lower does not demote it or try it twice. On Pi 1.9.1, replace any explicit Radius `balanced` entry with `deepseek-v4.1-flash` (the new Radius default) or another available Radius model.
 
 Each `fallback-models` entry supports:
 
