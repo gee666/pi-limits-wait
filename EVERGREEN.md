@@ -14,7 +14,7 @@ The master kill switch leaves only prompt cleaning enabled.
 
 ## Pi integration (public APIs)
 `pi.on()` handles session/run/turn lifecycle, `model_select`, `before_provider_request`, and `cache_warming_decision`.
-`pi.setModel()`, thinking-level controls, `ctx.modelRegistry`, and project trust support fallback selection/settings.
+`pi.setModel()`, thinking-level controls, `ctx.modelRegistry`, and project trust support fallback selection/settings. Use pi-ai's `clampThinkingLevel()` for extension-assigned stream levels and model-switch notices; provider payload mapping and token budgets remain Pi-owned.
 `pi.appendEntry()` stores retry metadata; `pi.events` emits versioned wait telemetry.
 `ctx.ui` supports notifications, non-interactive status, and the TUI retry editor.
 Provider response/payload callbacks and Pi's `isContextOverflow()` preserve native integration semantics, including LiteLLM context-window errors in Pi 1.5.0.
@@ -45,7 +45,7 @@ the target model section on each provider attempt without rewriting the transcri
 next-turn continuity, and exclusion of summary metadata from model context.
 `npm run test:e2e:evergreen` uses `scripts/test-evergreen-e2e.mjs`, real global Pi print/JSON mode,
 ignored stdin, local retry/kill-switch/waiting-disabled cases, and a live model with persisted-session checks.
-Retry cases explicitly enable waiting; `PI_LIMITS_WAIT_DEFAULT_WAITING=false` must surface even classified rate limits without retrying.
+Retry cases explicitly enable waiting; `PI_LIMITS_WAIT_DEFAULT_WAITING=false` must surface even classified rate limits without retrying. The live smoke also disables extension waiting so provider quota errors fail promptly.
 The print-mode regression injects the Codex `WebSocket closed 1006 Connection ended` provider error
 with native and unknown-error retries disabled, then verifies one retry, a successful exit, and durable retry metadata.
 CLI selection is `EVERGREEN_PI_BIN` or `pi` on PATH; live model selection is `EVERGREEN_E2E_MODEL`.
@@ -69,4 +69,5 @@ Broader native temporary-failure retries, Google prompt-block diagnostics, plugi
 Pi 1.7.0 compatibility: Copilot foreground caching and reasoning continuity, Codex/MAI-Code system updates, and Bedrock reasoning stay provider-owned. The existing veto still stops Copilot Claude background warming. Fallbacks resolve explicit IDs through Pi's registry; replace retired IDs in fallback settings.
 Pi 1.8.0 compatibility: Google `MALFORMED_RESPONSE`, Bedrock `Too many tokens`, and upstream SSE gateway retries remain native. OpenCode Go's decoded-body limit is passed through for Pi compaction without an extension retry. Codex WebSocket history and Claude/Gemini thinking signatures remain provider-owned.
 Pi 1.9.1 compatibility: Radius defaults remain registry-owned. Replace explicit `radius/balanced` fallback entries with `radius/deepseek-v4.1-flash` or another available model.
+Pi 1.10.0 compatibility: fallback reasoning follows target capabilities, including Astra's mandatory reasoning and llama.cpp's sparse template levels. Supported `off` stays off, including on Qwen Token Plan; Pi owns provider toggles and budget caps.
 Watch model selection/thinking levels, project trust, custom-entry persistence, and JSON/RPC UI protocols.

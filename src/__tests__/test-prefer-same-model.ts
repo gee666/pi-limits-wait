@@ -41,7 +41,7 @@ function streamFrom(events: AssistantMessageEvent[]) {
   return stream;
 }
 
-const model = (provider: string, id: string) => ({ provider, id, api: "openai-completions" } as Model<Api>);
+const model = (provider: string, id: string) => ({ provider, id, api: "openai-completions", reasoning: true } as Model<Api>);
 const key = (entry: Pick<Model<Api>, "provider" | "id">) => `${entry.provider}/${entry.id}`;
 
 // Startup model a/sonnet. Provider b and d also serve sonnet; provider c does not.
@@ -137,6 +137,26 @@ try {
   limited.add("c/gpt");
   ok("jumping to another provider with the startup model restores model and reasoning",
     await request(true) === "c/gpt:high,d/sonnet:medium" && key(ctx.model!) === "d/sonnet" && thinking.at(-1) === "medium");
+
+  const alternate = registryModels[1]!;
+  alternate.thinkingLevelMap = { off: null, minimal: null };
+  for (const requested of ["off", "minimal"] as const) {
+    reset();
+    state.primaryThinkingLevel = requested;
+    limited.add("a/sonnet");
+    ok(`a same-model fallback that rejects ${requested} uses its supported level on the wire and in Pi`,
+      await request(true) === `a/sonnet:${requested === "off" ? "none" : requested},b/sonnet:low` && thinking.at(-1) === "low");
+  }
+  alternate.thinkingLevelMap = { minimal: null, high: null, xhigh: "xhigh" };
+  reset();
+  state.primaryThinkingLevel = "high";
+  limited.add("a/sonnet");
+  ok("the fallback uses template-reported levels", await request(true) === "a/sonnet:high,b/sonnet:xhigh" && thinking.at(-1) === "xhigh");
+  reset();
+  state.primaryThinkingLevel = "off";
+  limited.add("a/sonnet");
+  ok("the fallback leaves supported off disabled", await request(true) === "a/sonnet:none,b/sonnet:none" && thinking.at(-1) === "off");
+  delete alternate.thinkingLevelMap;
 
   reset();
   notes.length = 0;

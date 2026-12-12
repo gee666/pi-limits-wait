@@ -1,6 +1,7 @@
 import { ModelRuntime, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { DEFAULT_PROBE_INTERVAL_MS } from "./constants.js";
 import {
+  clampThinkingLevel,
   createAssistantMessageEventStream,
   isContextOverflow,
   type Api,
@@ -152,16 +153,21 @@ function attemptOptions(
   signal: AbortSignal | undefined,
   hooks: AttemptHooks,
 ): ModelsSimpleStreamOptions | undefined {
-  const reasoningLevel = target.reasoningEffort ?? state.primaryThinkingLevel;
-  const reasoning = reasoningLevel && reasoningLevel !== "off" ? reasoningLevel : undefined;
+  const requestedLevel = target.reasoningEffort ?? state.primaryThinkingLevel;
+  const sameModel = modelKey(originalModel) === modelKey(target.model);
+  // Pi's session clamps before dispatch, but an extension-managed fallback
+  // bypasses that step. Only omit reasoning when the target supports off.
+  const level = requestedLevel !== undefined || !sameModel
+    ? clampThinkingLevel(target.model, requestedLevel ?? "off")
+    : undefined;
   const common = { ...(signal ? { signal } : {}), ...hooks };
 
   // Exact-model retries preserve every option. Any different model, including
   // one on the same provider, must resolve its own request-owned configuration.
-  if (modelKey(originalModel) === modelKey(target.model)) {
+  if (sameModel) {
     const exact = { ...options, ...common };
-    if (reasoningLevel === "off") delete exact.reasoning;
-    else if (reasoning) exact.reasoning = reasoning;
+    if (level === "off") delete exact.reasoning;
+    else if (level) exact.reasoning = level;
     return exact;
   }
 
@@ -186,7 +192,7 @@ function attemptOptions(
     maxTokens: options?.maxTokens,
     thinkingBudgets: options?.thinkingBudgets,
     transport: options?.transport,
-    reasoning,
+    reasoning: level === "off" ? undefined : level,
   };
   return Object.fromEntries(Object.entries(neutral).filter(([, value]) => value !== undefined)) as ModelsSimpleStreamOptions;
 }

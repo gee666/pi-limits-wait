@@ -148,13 +148,16 @@ try {
   const liveSession = join(root, 'live.jsonl');
   for (const prompt of ['Remember the token EVERGREEN_RESUME_718. Reply only OK.',
     'What token did I ask you to remember? Reply with just the token.']) {
-    const live = await run({ session: liveSession, prompt, live: true });
-    assert.equal(live.code, 0, live.stderr);
+    // A live smoke must report quota failures, not wait for the reset.
+    const live = await run({ session: liveSession, prompt, live: true, waiting: false });
+    const error = live.events.findLast(event => event.type === 'message_end' && event.message.errorMessage);
+    assert.equal(live.code, 0, error?.message.errorMessage ?? live.stderr);
+    const assistant = assistants(await entries(liveSession)).at(-1);
+    assert.equal(assistant?.stopReason, 'stop', assistant?.errorMessage);
   }
   const messages = assistants(await entries(liveSession));
   assert.equal(messages.length, 2);
   for (const message of messages) {
-    assert.equal(message.stopReason, 'stop', message.errorMessage);
     assert.equal(`${message.provider}/${message.model}`, model.replace(/:(off|minimal|low|medium|high|xhigh|max)$/, ''),
       'live calls must use EVERGREEN_E2E_MODEL, not a fallback');
   }

@@ -1,4 +1,4 @@
-import type { Api, Model } from "@earendil-works/pi-ai";
+import { clampThinkingLevel, type Api, type Model } from "@earendil-works/pi-ai";
 import { DEFAULT_NON_RETRYABLE_FREEZE_MS } from "./constants.js";
 import { expectModelSelection, state } from "./state.js";
 import { parseRetryDelayMs } from "./retry-errors.js";
@@ -299,7 +299,8 @@ export async function switchPiModel(
       }
       if (signal?.aborted) return;
       selected = true;
-      const level = entry.reasoningEffort ?? state.primaryThinkingLevel;
+      const requestedLevel = entry.reasoningEffort ?? state.primaryThinkingLevel;
+      const level = requestedLevel === undefined ? undefined : clampThinkingLevel(entry.model, requestedLevel);
       if (level) pi.setThinkingLevel(level);
       if (!signal?.aborted) {
         state.sharedCtx?.ui.notify(`Switched to ${formatModel(entry.model)}${level ? ` (${level})` : ""}.`, "info");
