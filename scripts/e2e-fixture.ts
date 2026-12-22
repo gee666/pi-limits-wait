@@ -54,7 +54,7 @@ export default function (pi: ExtensionAPI) {
       api: "openai-completions",
       headers: { "x-target-config": "TARGET_CONFIG_SENTINEL", "x-delete-me": "DELETE_SENTINEL" },
       models: [{
-        id: "target", name: "Target", reasoning: false, input: ["text"],
+        id: "target", name: "Target", reasoning: true, input: ["text"],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: 200000, maxTokens: 256,
       }],

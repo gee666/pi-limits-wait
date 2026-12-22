@@ -9,6 +9,7 @@ import {
   createAssistantMessageEventStream, InMemoryCredentialStore, type AssistantMessage,
 } from "@earendil-works/pi-ai";
 import limitsWaitExtension, { disableModelRuntimeInterception } from "../index.js";
+import { state } from "../state.js";
 
 // Unlike the runtime-level suite, drive a real session and its extension runner:
 // settings -> fallback -> same-model retry -> turn_end metadata -> next turn.
@@ -26,13 +27,15 @@ try {
   process.env.PI_LIMITS_WAIT_PROBE_INTERVAL = "0";
   mkdirSync(process.env.PI_CODING_AGENT_DIR, { recursive: true });
   writeFileSync(join(process.env.PI_CODING_AGENT_DIR, "limits-wait.json"), JSON.stringify({
-    "fallback-models": ["fallback", "primary"].map((provider) => ({ provider, modelname: "fixture" })),
+    "prefer-the-same-model": true,
+    "fallback-models": ["fallback", "primary"].map((provider) => ({ provider, modelname: "fixture", reasoningEffort: "medium" })),
   }));
 
   const runtime = await ModelRuntime.create({
     credentials: new InMemoryCredentialStore(), modelsPath: null, allowModelNetwork: false,
   });
   const calls: string[] = [];
+  const levels: string[] = [];
   const contexts: string[] = [];
   const modelSections: (string | null | undefined)[] = [];
   const modelSection = (provider: string) =>
@@ -43,11 +46,13 @@ try {
     runtime.registerProvider(provider, {
       api: "openai-completions", baseUrl: "https://fixture.invalid", apiKey: "dummy-key",
       models: [{
-        id: "fixture", name: provider, reasoning: false, input: ["text"],
+        id: "fixture", name: provider, reasoning: true, input: ["text"],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        ...(provider === "fallback" ? { thinkingLevelMap: { high: null, xhigh: "xhigh" } } : {}),
         contextWindow: 128_000, maxTokens: 256,
       }],
-      streamSimple(model, context) {
+      streamSimple(model, context, options) {
+        levels.push(options?.reasoning ?? "off");
         calls.push(provider);
         contexts.push(JSON.stringify(context));
         const update = [...context.messages].reverse().find(
@@ -99,6 +104,7 @@ try {
   assert.deepEqual(calls, ["primary"], "a healthy startup model wins even when listed after the fallback");
   assert.equal(session.model?.provider, "primary");
   calls.length = 0;
+  session.setThinkingLevel("high");
   primaryLimited = true;
   await session.prompt("First integration turn");
   assert.deepEqual(calls, ["primary", "fallback", "fallback"]);
@@ -119,7 +125,12 @@ try {
     retries_total: 2,
   }, "turn_end records both immediate fallback and zero-wait retry exactly once");
 
+  assert.deepEqual(levels, ["medium", "high", "xhigh", "xhigh"], "user reasoning wins over same-model settings on both providers");
+  assert.equal(session.thinkingLevel, "xhigh");
+  assert.equal(state.primaryThinkingLevel, "high", "automatic level changes never replace the user preference");
+  session.setThinkingLevel("off");
   await session.prompt("Second integration turn");
+  assert.equal(levels.at(-1), "off", "a reasoning-only change on the fallback reaches the provider");
   assert.deepEqual(calls, ["primary", "fallback", "fallback", "fallback"],
     "next turn stays on fallback while the explicit primary deadline is active");
   assert.equal(summaries().length, 1, "healthy turns do not duplicate retry metadata");

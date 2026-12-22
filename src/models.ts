@@ -33,9 +33,17 @@ export function getPrimaryModel(current: Model<Api>): Model<Api> {
   return state.primaryModel ?? current;
 }
 
+export function requestedThinkingLevel(entry: FallbackModel) {
+  const chosen = state.userThinkingModelId;
+  if (chosen && (entry.model.id === chosen || entry.model.id === state.primaryModel?.id)) {
+    return state.primaryThinkingLevel;
+  }
+  return entry.reasoningEffort ?? state.primaryThinkingLevel;
+}
+
 export function configuredAttempt(model: Model<Api>): FallbackModel {
   return state.fallbackModels.find((entry) => modelKey(entry.model) === modelKey(model))
-    ?? { model, reasoningEffort: state.primaryThinkingLevel };
+    ?? { model };
 }
 
 /**
@@ -299,8 +307,9 @@ export async function switchPiModel(
       }
       if (signal?.aborted) return;
       selected = true;
-      const requestedLevel = entry.reasoningEffort ?? state.primaryThinkingLevel;
+      const requestedLevel = requestedThinkingLevel(entry);
       const level = requestedLevel === undefined ? undefined : clampThinkingLevel(entry.model, requestedLevel);
+      state.automaticThinkingLevel = level;
       if (level) pi.setThinkingLevel(level);
       if (!signal?.aborted) {
         state.sharedCtx?.ui.notify(`Switched to ${formatModel(entry.model)}${level ? ` (${level})` : ""}.`, "info");

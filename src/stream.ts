@@ -1,5 +1,4 @@
-import { ModelRuntime, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { DEFAULT_PROBE_INTERVAL_MS } from "./constants.js";
+import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import {
   clampThinkingLevel,
   createAssistantMessageEventStream,
@@ -32,6 +31,7 @@ import {
   notifyRetryingAfterError,
   rememberNonRetryableFailure,
   rememberRateLimit,
+  requestedThinkingLevel,
   switchPiModel,
   unavailableCandidatesSummary,
 } from "./models.js";
@@ -45,7 +45,6 @@ import { state } from "./state.js";
 import type { FallbackModel, RetryReason, RetryableError, RuntimeStreamSimpleFn } from "./types.js";
 import {
   clearLivelinessStatus,
-  clearModelStatus,
   formatErrorDetail,
   freezingEnabled,
   notifyFinalFailure,
@@ -63,20 +62,7 @@ export function __setProbeIntervalForTests(ms: number): void {
   state.probeIntervalMs = ms;
 }
 
-export function __configureFallbackModelsForTests(models: FallbackModel[], ctx?: ExtensionContext): void {
-  state.fallbackModels = models;
-  state.preferSameModel = false;
-  state.probeIntervalMs = DEFAULT_PROBE_INTERVAL_MS;
-  state.sharedCtx = ctx;
-  state.primaryModel = undefined;
-  state.primaryThinkingLevel = undefined;
-  state.manualModelOverride = undefined;
-  state.manualModelOverrideReleased = false;
-  state.rateLimitMemory.clear();
-  state.nonRetryableFailureMemory.clear();
-  state.ambientStatusCleanup?.();
-  clearModelStatus();
-}
+export { resetRuntimeStateForTests as __configureFallbackModelsForTests } from "./state.js";
 
 function freshMessage(model: Model<Api>): AssistantMessage {
   return {
@@ -153,7 +139,7 @@ function attemptOptions(
   signal: AbortSignal | undefined,
   hooks: AttemptHooks,
 ): ModelsSimpleStreamOptions | undefined {
-  const requestedLevel = target.reasoningEffort ?? state.primaryThinkingLevel;
+  const requestedLevel = requestedThinkingLevel(target);
   const sameModel = modelKey(originalModel) === modelKey(target.model);
   // Pi's session clamps before dispatch, but an extension-managed fallback
   // bypasses that step. Only omit reasoning when the target supports off.
@@ -222,7 +208,7 @@ export function streamWithLimitsRetry(
     const allowFallback = fallbackEnabled() && isFallbackEligibleModel(model);
     let attempt: FallbackModel = allowFallback
       ? initialAttempt(model) ?? configuredAttempt(model)
-      : { model, reasoningEffort: state.primaryThinkingLevel };
+      : { model };
     const nonRetryableAttempts = new Map<string, number>();
     const triedModels = new Set<string>();
     let lastExhaustedFailure: string | undefined;

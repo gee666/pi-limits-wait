@@ -175,7 +175,9 @@ try {
       await pi.prompt('Reply OK via fallback.');
       assert.ok(pi.events.slice(eventStart).some(e => e.type === 'extension_ui_request' && e.statusKey === 'e2e-provider-stream'),
         'fallback provider stream instrumentation must reach extensions before the next turn');
+      await pi.command('set_thinking_level', { level: 'high' });
       await pi.prompt('Reply OK for the next turn.');
+      assert.equal(requests.at(-1).reasoning?.effort ?? requests.at(-1).reasoning_effort, 'high', transition);
       const batch = transports.slice(start);
       assert.equal(batch.length, 3, transition);
       assert.equal(batch[0].headers['x-source-secret'], 'SOURCE_SECRET_SENTINEL');

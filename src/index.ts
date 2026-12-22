@@ -125,9 +125,24 @@ export default function (pi: ExtensionAPI) {
     installWaitRetryEditor(ctx, event.reason);
   });
 
+  pi.on("thinking_level_select", (event, ctx) => {
+    const model = ctx.model;
+    if (!model || isInternalSyntheticModel(model)) return;
+    // Pi can change the level before model_select, then we apply the target level.
+    if (state.expectedModelSelections.has(modelKey(model)) || event.level === state.automaticThinkingLevel) return;
+    // Another extension can delay delivery until Pi has already moved on.
+    if (event.level !== pi.getThinkingLevel()) return;
+    state.automaticThinkingLevel = undefined;
+    state.primaryThinkingLevel = event.level;
+    state.userThinkingModelId = model.id;
+  });
+
   pi.on("model_select", (event, ctx) => {
     state.sharedCtx = ctx;
-    if (consumeExpectedModelSelection(event.model)) return;
+    if (consumeExpectedModelSelection(event.model)) {
+      state.automaticThinkingLevel = pi.getThinkingLevel();
+      return;
+    }
     if (isInternalSyntheticModel(event.model)) return;
     state.primaryModel = event.model;
     state.manualModelOverride = event.source === "restore" ? undefined : event.model;
@@ -138,6 +153,8 @@ export default function (pi: ExtensionAPI) {
       state.nonRetryableFailureMemory.delete(modelKey(event.model));
     }
     state.primaryThinkingLevel = pi.getThinkingLevel();
+    state.automaticThinkingLevel = undefined;
+    state.userThinkingModelId = state.manualModelOverride?.id;
     state.userModelSelectionGeneration++;
     // A user-selected model takes precedence over a pending retry. Wake every
     // wait so its stream can adopt the new primary model immediately.

@@ -260,7 +260,7 @@ Each `fallback-models` entry supports:
 Top-level settings keys:
 
 - `probe-interval-seconds` — optional. How often a higher-priority model with an estimated limit/freeze is silently re-probed. Explicit provider retry/reset deadlines are never probed early. Default `60`, `0` disables probing. `PI_LIMITS_WAIT_PROBE_INTERVAL` overrides it. Both sources accept only safe non-negative integers (numeric strings are also accepted); values above 2147483 seconds are capped. Invalid file values use the default, and invalid environment values use the file value or default.
-- `prefer-the-same-model` — optional, `true` or `false` (default `false`). It is a top-level key next to `fallback-models`, not an entry inside the list. When `true`, each fallback first tries the model the chat started with, if the fallback's provider offers it. The extension then uses the configured fallback model only when that provider does not have the startup model, has no auth for it, or the startup model is limited there. The startup model keeps its reasoning level. If the same model is also listed in `fallback-models`, the listed entry's settings apply instead.
+- `prefer-the-same-model` — optional, `true` or `false` (default `false`). It is a top-level key next to `fallback-models`, not an entry inside the list. When `true`, each fallback first tries the model the chat started with, if the fallback's provider offers it. The extension then uses the configured fallback model only when that provider does not have the startup model, has no auth for it, or the startup model is limited there. The startup model keeps its reasoning level. If the same model is listed in `fallback-models`, its configured reasoning level applies until you choose a model or reasoning level.
 
   Example: the chat starts on `anthropic/claude-sonnet-4-5` with `medium` reasoning, and the list is `anthropic-alex/claude-opus-4-5` (high), `openai/gpt-5.1-codex` (high), `anthropic-work/claude-opus-4-5` (high). With the setting on, the effective order is:
 
@@ -271,7 +271,7 @@ Top-level settings keys:
   5. `anthropic-work/claude-sonnet-4-5` (medium). When the work moves on from OpenAI to a provider that has Sonnet, Sonnet and `medium` come back.
   6. `anthropic-work/claude-opus-4-5` (high)
 
-  The startup model is the one Pi started with or the one you last chose with `/model`. Its reasoning level is the level in effect at that time. Switching to a fallback with a different reasoning level does not change it.
+  The startup model is the one Pi started with or the last one you selected in Pi or over RPC. Changing only the reasoning level updates the preference without changing the model or provider order. Automatic switches and provider-specific limits on reasoning levels do not overwrite your choice.
 
 Fallback priority and manual selection:
 

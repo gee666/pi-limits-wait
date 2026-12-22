@@ -319,10 +319,6 @@ export function clearAmbientRetryStatus(): void {
   state.ambientStatusCleanup?.();
 }
 
-export function clearModelStatus(): void {
-  state.modelStatusCleanup?.();
-}
-
 /**
  * Atomically claim the canonical control path before inspecting its contents.
  * The writer may immediately replace the canonical path; cleanup only ever
